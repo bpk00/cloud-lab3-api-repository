@@ -1,0 +1,26 @@
+server:
+  port: 8080
+  
+spring:
+  application:
+    name: cloud-lab3-java-application
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:cloud_lab3_db}
+    username: ${DB_USERNAME:cloud_lab3_uname}
+    password: ${DB_PASSWORD:cloud_lab3_pw}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
