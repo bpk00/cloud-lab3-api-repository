@@ -28,6 +28,17 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      
+      # Cache Maven dependencies
+      - name: Cache Maven packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+
       # # 3. SonarQube Cloud SAST Scan
       # - name: SonarQube Cloud SAST Scan
       #   env:
@@ -46,26 +57,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          for i in 1 2 3; do
-            echo "Maven build and SonarCloud analysis attempt $i"
-
-            if mvn -B -ntp verify \
-              org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-              -Dsonar.organization=bpk00 \
-              -Dsonar.projectKey=bpk00_cloud-lab3-api-repository \
-              -Dsonar.host.url=https://sonarcloud.io \
-              -Dsonar.qualitygate.wait=true; then
-              exit 0
-            fi
-
-            if [ "$i" -lt 3 ]; then
-              echo "Retrying in 30 seconds..."
-              sleep 30
-            fi
-          done
-
-          exit 1
-
+          mvn -B -ntp verify \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+            -Dsonar.organization=bpk00 \
+            -Dsonar.projectKey=bpk00_cloud-lab3-api-repository \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.qualitygate.wait=true
 
       # 4. Build Docker Image
       - name: Build Container
