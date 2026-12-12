@@ -39,6 +39,7 @@ jobs:
       #       -Dsonar.host.url=https://sonarcloud.io \
       #       -Dsonar.qualitygate.wait=true
 
+      
       # 3. SonarQube Cloud SAST Scan
       - name: SonarQube Cloud SAST Scan
         env:
@@ -50,7 +51,8 @@ jobs:
 
             if mvn -B -ntp verify \
               org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-              -Dsonar.projectKey=cloud-lab3-github-actions-ci \
+              -Dsonar.organization=bpk00 \
+              -Dsonar.projectKey=bpk00_cloud-lab3-api-repository \
               -Dsonar.host.url=https://sonarcloud.io \
               -Dsonar.qualitygate.wait=true; then
               exit 0
@@ -63,6 +65,7 @@ jobs:
           done
 
           exit 1
+
 
       # 4. Build Docker Image
       - name: Build Container
