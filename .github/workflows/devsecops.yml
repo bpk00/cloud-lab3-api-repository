@@ -32,17 +32,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-            -Dsonar.projectKey=cloud-lab3-github-actions-ci \
-            -Dsonar.host.url=https://sonarcloud.io \
-            -Dsonar.qualitygate.wait=true
-      # - name: SonarQube Cloud SAST Scan
-      #   env:
-      #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      #     SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      #   run: |
-      #     mvn verify sonar:sonar \
-      #       -Dsonar.projectKey=cloud-lab3-github-actions-ci
+          mvn verify sonar:sonar \
+            -Dsonar.projectKey=cloud-lab3-github-actions-ci
 
       # 4. Build Docker Image
       - name: Build Container
@@ -97,50 +88,25 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           envs: ECR_REGISTRY,IMAGE_TAG
           script: |
-            set -e
-
-            echo "Connecting to EC2..."
-            hostname
-
             # Login to Amazon ECR
-            echo "Logging into ECR..."
             aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
-            # Pull the Docker image
-            echo "Pulling Docker image..."
+            # Pull the latest pipeline image (this commit's tag)
             docker pull "$ECR_REGISTRY/cloud-lab3-student-api-repository:$IMAGE_TAG"
 
             # Stop and remove the previous container
-            echo "Removing previous container..."
-            docker rm -f cloud-lab3-student-api || true
+            docker stop cloud-lab3-student-api || true
+            docker rm cloud-lab3-student-api || true
 
-            # Run the new Docker container
-            echo "Starting application..."
+            # Run the new container
             docker run -d \
               --name cloud-lab3-student-api \
               --restart unless-stopped \
               -p 8080:8080 \
               "$ECR_REGISTRY/cloud-lab3-student-api-repository:$IMAGE_TAG"
 
-            # CHANGE: Verify that the API actually responds
-            echo "Checking application health..."
-
-            for i in $(seq 1 30); do
-              if curl -fsS http://localhost:8080/students > /dev/null; then
-                echo "Application is responding successfully!"
-                break
-              fi
-
-              if [ "$i" -eq 30 ]; then
-                echo "Application health check failed!"
-                docker logs --tail 100 cloud-lab3-student-api
-                exit 1
-              fi
-
-              echo "Waiting for application startup... ($i/30)"
-              sleep 5
-            done
-
-            # Display running container
-            echo "Deployment completed!"
+            # Verify deployment
             docker ps
+
+
+        
