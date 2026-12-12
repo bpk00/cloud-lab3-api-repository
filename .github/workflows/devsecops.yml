@@ -73,4 +73,38 @@ jobs:
           docker push \
             $ECR_REGISTRY/cloud-lab3-student-api-repository:${{ github.sha }}
 
+      
+      # 9. Deploy Docker Container to EC2
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: ECR_REGISTRY,IMAGE_TAG
+          script: |
+            # Login to Amazon ECR
+            aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+            # Pull the latest pipeline image (this commit's tag)
+            docker pull "$ECR_REGISTRY/cloud-lab3-student-api-repository:$IMAGE_TAG"
+
+            # Stop and remove the previous container
+            docker stop cloud-lab3-student-api || true
+            docker rm cloud-lab3-student-api || true
+
+            # Run the new container
+            docker run -d \
+              --name cloud-lab3-student-api \
+              --restart unless-stopped \
+              -p 8080:8080 \
+              "$ECR_REGISTRY/cloud-lab3-student-api-repository:$IMAGE_TAG"
+
+            # Verify deployment
+            docker ps
+
+
         
