@@ -1,3 +1,4 @@
+
 name: AWS DevSecOps Pipeline
 
 on:
@@ -25,15 +26,18 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
+          cache: maven
 
-      # 3. SonarQube Cloud SAST Scan
-      - name: SonarQube Cloud SAST Scan
+      # 3. Maven Build, Tests and SonarQube Cloud Analysis
+      - name: Build and SonarQube Cloud Analysis
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          mvn verify sonar:sonar \
-            -Dsonar.projectKey=cloud-lab3-github-actions-ci
+          mvn -B clean verify \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.projectKey=cloud-lab3-github-actions-ci \
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }} \
+            -Dsonar.host.url=https://sonarcloud.io
 
       # 4. Build Docker Image
       - name: Build Container
@@ -63,7 +67,7 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      # 8. Tag and Push Image to ECR
+      # 8. Push Docker Image to ECR
       - name: Push Container Image to ECR
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
@@ -75,26 +79,31 @@ jobs:
           docker push \
             $ECR_REGISTRY/cloud-lab3-student-api-repository:${{ github.sha }}
 
-      
       # 9. Deploy Docker Container to EC2
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.2.0
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          DB_HOST: ${{ vars.DB_HOST }}
+          DB_NAME: ${{ vars.DB_NAME }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ec2-user
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: ECR_REGISTRY,IMAGE_TAG
+          envs: ECR_REGISTRY,IMAGE_TAG,AWS_REGION,DB_HOST,DB_NAME,DB_USERNAME,DB_PASSWORD
           script: |
             # Login to Amazon ECR
-            aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+            aws ecr get-login-password --region "$AWS_REGION" | \
+              docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
-            # Pull the latest pipeline image (this commit's tag)
+            # Pull Docker Image
             docker pull "$ECR_REGISTRY/cloud-lab3-student-api-repository:$IMAGE_TAG"
 
-            # Stop and remove the previous container
+            # Stop and remove previous container
             docker stop cloud-lab3-student-api || true
             docker rm cloud-lab3-student-api || true
 
@@ -103,10 +112,14 @@ jobs:
               --name cloud-lab3-student-api \
               --restart unless-stopped \
               -p 8080:8080 \
+              -e SPRING_DATASOURCE_URL="jdbc:postgresql://${DB_HOST}:5432/${DB_NAME}" \
+              -e SPRING_DATASOURCE_USERNAME="$DB_USERNAME" \
+              -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
               "$ECR_REGISTRY/cloud-lab3-student-api-repository:$IMAGE_TAG"
 
             # Verify deployment
             docker ps
+
 
 
         
