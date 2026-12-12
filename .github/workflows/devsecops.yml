@@ -28,15 +28,6 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      # Maven Dependency Cache
-      - name: Cache Maven Dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('cloud-lab3-java-application/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
-
       # # 3. SonarQube Cloud SAST Scan
       # - name: SonarQube Cloud SAST Scan
       #   env:
@@ -66,12 +57,11 @@ jobs:
             fi
 
             if [ "$i" -lt 3 ]; then
-              echo "Build failed. Retrying in 30 seconds..."
+              echo "Retrying in 30 seconds..."
               sleep 30
             fi
           done
 
-          echo "Maven build failed after 3 attempts."
           exit 1
 
       # 4. Build Docker Image
