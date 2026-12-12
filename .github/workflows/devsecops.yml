@@ -28,16 +28,51 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      # Maven Dependency Cache
+      - name: Cache Maven Dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('cloud-lab3-java-application/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      # # 3. SonarQube Cloud SAST Scan
+      # - name: SonarQube Cloud SAST Scan
+      #   env:
+      #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #     SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      #   run: |
+      #     mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+      #       -Dsonar.projectKey=cloud-lab3-github-actions-ci \
+      #       -Dsonar.host.url=https://sonarcloud.io \
+      #       -Dsonar.qualitygate.wait=true
+
       # 3. SonarQube Cloud SAST Scan
       - name: SonarQube Cloud SAST Scan
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-            -Dsonar.projectKey=cloud-lab3-github-actions-ci \
-            -Dsonar.host.url=https://sonarcloud.io \
-            -Dsonar.qualitygate.wait=true
+          for i in 1 2 3; do
+            echo "Maven build and SonarCloud analysis attempt $i"
+
+            if mvn -B -ntp verify \
+              org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+              -Dsonar.projectKey=cloud-lab3-github-actions-ci \
+              -Dsonar.host.url=https://sonarcloud.io \
+              -Dsonar.qualitygate.wait=true; then
+              exit 0
+            fi
+
+            if [ "$i" -lt 3 ]; then
+              echo "Build failed. Retrying in 30 seconds..."
+              sleep 30
+            fi
+          done
+
+          echo "Maven build failed after 3 attempts."
+          exit 1
 
       # 4. Build Docker Image
       - name: Build Container
