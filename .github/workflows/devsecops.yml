@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: cloud-lab3-project
+        working-directory: cloud-lab3-java-application
 
     steps:
       - name: Checkout Code
